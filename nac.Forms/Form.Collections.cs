@@ -21,7 +21,8 @@ namespace nac.Forms
                         Action<Form> populateItemRow=null,
                         Style style=null,
                         Action<IEnumerable<T>> onSelectionChanged = null,
-                        bool wrapContent = false)
+                        bool wrapContent = false,
+                        Action<List<int>> onVisibleItemsChanged = null)
         {
             var itemsCtrl = new ListBox();
 
@@ -52,6 +53,18 @@ namespace nac.Forms
                 // this is documented here: https://avaloniaui.net/docs/templates/datatemplates-in-code
                 itemsCtrl.ItemTemplate = new FuncDataTemplate<object>((itemModel, nameScope) =>
                 {
+                    /*
+                     A virtualizing panel can re-invoke this template with a null item
+                     while it recycles/re-points a container (e.g. during a re-measure
+                     on scroll).  Building a bound row against a null DataContext would
+                     throw ("DataContext is not INotifyPropertyChanged ... null"), so
+                     return an empty placeholder for a null item instead.
+                     */
+                    if (itemModel == null)
+                    {
+                        return new Avalonia.Controls.Border();
+                    }
+
                     var rowForm = new Form(__app: this.app, _model: new nac.utilities.BindableDynamicDictionary());
                     // this has to have a unique model
                     rowForm.DataContext = itemModel;
@@ -63,7 +76,14 @@ namespace nac.Forms
                 });
             }
             
-            if( !(getModelValue(itemSourcePropertyName)?.Value is IEnumerable<T>))
+            /*
+             Validate the item-source only when we have a resolved, non-null value.
+             A nested path whose parent is not yet set legitimately resolves to null
+             and heals later, so a null value here is not an error (the binding set
+             up below pushes the real collection through when it heals).
+             */
+            var listItemsValidation = getModelValue(itemSourcePropertyName);
+            if (listItemsValidation.Value != null && !(listItemsValidation.Value is IEnumerable<T>))
             {
                 throw new Exception($"Model items source property specified by name [{itemSourcePropertyName}] must be a IEnumerable<T>");
             }
@@ -80,6 +100,15 @@ namespace nac.Forms
                     onSelectionChanged?.Invoke(itemsCtrl.SelectedItems.Cast<T>());
                 }
             };
+
+            // report the visible items as the user scrolls, so an on-demand provider
+            // (e.g. a PDF thumbnail strip) can render only what is in view
+            if (onVisibleItemsChanged != null)
+            {
+                var observer = new repos.ListVisibleRowsObserverRepo(listBox: itemsCtrl,
+                    onVisibleItemsChanged: onVisibleItemsChanged);
+                observer.Setup();
+            }
 
             AddRowToHost(itemsCtrl, rowAutoHeight:false);
 
