@@ -203,6 +203,57 @@ public class List
             });
         }, wrapContent: true);
     }
+
+
+    /*
+     Verifies the List onVisibleItemsChanged parameter: as the user scrolls the
+     list, the callback reports the data indices of the items currently realized
+     and visible. The count and first/last indices are shown below the list and
+     update as you scroll (or resize the window smaller to see the count drop).
+     */
+    public static void VisibleItemsCallback(Form f)
+    {
+        var items = new ObservableCollection<TestList_ButtonCounterExample_ItemModel>();
+        for (int i = 0; i < 50; ++i)
+        {
+            items.Add(new TestList_ButtonCounterExample_ItemModel
+            {
+                Counter = i,
+                Label = $"Item {i}",
+            });
+        }
+
+        f.Model["items"] = items;
+        f.Model["visibleCount"] = 0;
+        f.Model["visibleRange"] = "";
+
+        f.Text("Scroll this list (or shrink the window) and watch the count below")
+            .List<TestList_ButtonCounterExample_ItemModel>("items",
+                row =>
+                {
+                    row.TextFor("Label");
+                },
+                onVisibleItemsChanged: (visibleIndices) =>
+                {
+                    f.Model["visibleCount"] = visibleIndices.Count;
+
+                    if (visibleIndices.Count > 0)
+                    {
+                        int first = visibleIndices.Min();
+                        int last = visibleIndices.Max();
+                        f.Model["visibleRange"] = $"first: {first}, last: {last}";
+                    }
+                    else
+                    {
+                        f.Model["visibleRange"] = "";
+                    }
+                });
+
+        f.Text("Visible item count: ")
+            .TextFor("visibleCount");
+
+        f.TextFor("visibleRange");
+    }
     
     
 }

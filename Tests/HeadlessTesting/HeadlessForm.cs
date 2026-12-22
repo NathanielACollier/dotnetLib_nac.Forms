@@ -259,6 +259,54 @@ namespace Tests.HeadlessTesting
             Pump(ticks);
         }
 
+        /**
+         * Scroll the rendered ListBox so the item at [index] is realized, then
+         * pump.  A ListBox VIRTUALIZES its items, so an item only exists in the
+         * visual tree (its ListBoxItem container) while it is realized in the
+         * viewport.  ListBox exposes ScrollIntoView(int); we call it to force the
+         * container for [index] to realize, which makes the visible-items observer
+         * (and anything watching realized containers) see the new range.  The
+         * scroll and the pump are two SEPARATE flat Dispatches (no nesting, §6).
+         */
+        public void ScrollList(int index, int ticks = 5)
+        {
+            Run(() =>
+            {
+                var list = _host?.GetVisualDescendants()
+                    .OfType<Avalonia.Controls.ListBox>()
+                    .FirstOrDefault();
+                list?.ScrollIntoView(index);
+            });
+            Pump(ticks);
+        }
+
+        /**
+         * Scroll the rendered ListBox's ScrollViewer by an explicit pixel offset
+         * (like a mouse wheel / scrollbar drag does) rather than ScrollIntoView,
+         * then pump.  This drives the ScrollViewer.Offset -- the signal a real
+         * wheel actually moves -- which is the case the visible-items observer
+         * must react to.  ScrollIntoView can realize a container without moving
+         * the offset, so it does not exercise the same path; this helper does.
+         * The scroll and the pump are two SEPARATE flat Dispatches (no nesting, §6).
+         */
+        public void WheelScrollList(double deltaX, double deltaY, int ticks = 5)
+        {
+            Run(() =>
+            {
+                var list = _host?.GetVisualDescendants()
+                    .OfType<Avalonia.Controls.ListBox>()
+                    .FirstOrDefault();
+                var scrollViewer = list?.Scroll as Avalonia.Controls.ScrollViewer;
+                if (scrollViewer != null)
+                {
+                    scrollViewer.Offset = new Avalonia.Vector(
+                        scrollViewer.Offset.X + deltaX,
+                        scrollViewer.Offset.Y + deltaY);
+                }
+            });
+            Pump(ticks);
+        }
+
         // the form's host grid, set during Build; the root of the Visuals query
         // and of Click's tree search.
         private Avalonia.Controls.Grid _host;
