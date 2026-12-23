@@ -138,7 +138,74 @@ public class Layout
                 f.Model["isDisplay"] = !(f.Model["isDisplay"] as bool? ?? true);
             }, style: new Style(){width = 100});
     }
+
+    /**
+     * 4 VerticalGroups side-by-side, each taking 25% of the window width.
+     * "width: 25%" (CSS string) and new Style { widthPercent = 25 } are the
+     * same thing: the parent HorizontalGroup turns each into a proportional
+     * (star) column, so 4 children at 25 each get 25% of the width each.
+     * (Percent values are star-style shares among siblings -- mixing in a
+     *  fixed pixel width or a different percent changes everyone's share.)
+     */
+    public static void PercentWidthColumns(Form f)
+    {
+        f.HorizontalGroup(hg =>
+            {
+                hg.VerticalGroup(vg =>
+                    {
+                        vg.Text("Column 1 (CSS string)")
+                            .Button("Click Me!", async () =>
+                            {
+                                log.Info("column 1 clicked");
+                            });
+                    }, style: "width: 25%")
+                    .VerticalGroup(vg =>
+                    {
+                        vg.Text("Column 2 (object)")
+                            .Button("Click Me 2!", async () =>
+                            {
+                                log.Info("column 2 clicked");
+                            });
+                    }, style: new Style { widthPercent = 25 })
+                    .VerticalGroup(vg =>
+                    {
+                        vg.Text("Column 3")
+                            .Button("Click Me 3!", async () =>
+                            {
+                                log.Info("column 3 clicked");
+                            });
+                    }, style: "width: 25%")
+                    .VerticalGroup(vg =>
+                    {
+                        vg.Text("Column 4")
+                            .Button("Click Me 4!", async () =>
+                            {
+                                log.Info("column 4 clicked");
+                            });
+                    }, style: "width: 25%");
+            });
+    }
     
+
+     public static void PercentHeightSections(Form f)
+    {
+        f.VerticalGroup(vg =>
+        {
+            vg.HorizontalGroup(hg =>
+            {
+                hg.Text("I'm 50% of the height", style: "color:white; font-size: 20pt;");
+            }, style: "height: 50%; background-color:red;");
+
+            vg.HorizontalGroup(hg =>
+            {
+                hg.Text("I'm 25% of the remaining height", style: "font-weight:bold; ");
+            }, style: "height: 25%; ")
+            .HorizontalGroup(hg =>
+            {
+                hg.Text("Placeholder");   
+            }, style: "height: 25%; background-color:blue; "); 
+        });
+    }
     
     
     public static void Tabs_Basic(Form f)

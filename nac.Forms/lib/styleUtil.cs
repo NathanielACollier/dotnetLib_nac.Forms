@@ -22,6 +22,13 @@ namespace nac.Forms.lib
             }else if (ctrl is TextBlock textCtrl)
             {
                 styleTextBlock(textCtrl, style);
+            }else if (ctrl is Panel panel)
+            {
+                // the containers (HorizontalGroup/VerticalGroup's Grid,
+                // HorizontalStack's StackPanel, VerticalDock's DockPanel) are
+                // plain panels -- without this branch a Style's background-color
+                // would be silently dropped on them
+                stylePanel(panel, style);
             }
         }
 
@@ -71,6 +78,22 @@ namespace nac.Forms.lib
             }
         }
 
+        /**
+         * Panels (Grid/StackPanel/DockPanel -- the containers behind
+         * HorizontalGroup, VerticalGroup, HorizontalStack, VerticalDock) have a
+         * Background but NO Foreground/text properties (Avalonia's Control base
+         * declares neither -- only TemplatedControl, TextBlock and Panel do), so
+         * only the background of a Style applies to them.  Text inside a group is
+         * styled on the Text/Button controls themselves.
+         */
+        private static void stylePanel(Panel panel, Style style)
+        {
+            if (style?.backgroundColor.IsSet == true)
+            {
+                panel.Background = new SolidColorBrush(style.backgroundColor.Value);
+            }
+        }
+
         private static void styleGeneric(nac.Forms.Form form, Control ctrl, Style style)
         {
             if (style?.height.IsSet == true)
@@ -81,6 +104,22 @@ namespace nac.Forms.lib
             if (style?.width.IsSet == true)
             {
                 ctrl.Width = Convert.ToDouble(style.width.Value);
+            }
+
+            /*
+             Percent sizing can't live on the control (Control.Width/Height are
+             pixels only) -- mark the control so the parent Grid-based container
+             can make its row/column a proportional (star) share instead.
+             See lib/PercentSizing.cs.
+             */
+            if (style?.heightPercent.IsSet == true)
+            {
+                PercentSizing.SetHeightPercent(ctrl, style.heightPercent.Value);
+            }
+
+            if (style?.widthPercent.IsSet == true)
+            {
+                PercentSizing.SetWidthPercent(ctrl, style.widthPercent.Value);
             }
 
             if (style?.isVisibleModelName.IsSet == true)
@@ -172,12 +211,28 @@ namespace nac.Forms.lib
 
             if(cssStyle.height.IsSet)
             {
-                style.height = cssStyle.height.Value.ValueI;
+                if (IsPercent(cssStyle.height.Value))
+                {
+                    // "height: 25%" -- a proportional share, not pixels
+                    style.heightPercent = cssStyle.height.Value.ValueI;
+                }
+                else
+                {
+                    style.height = cssStyle.height.Value.ValueI;
+                }
             }
 
             if (cssStyle.width.IsSet)
             {
-                style.width = cssStyle.width.Value.ValueI;
+                if (IsPercent(cssStyle.width.Value))
+                {
+                    // "width: 25%" -- a proportional share, not pixels
+                    style.widthPercent = cssStyle.width.Value.ValueI;
+                }
+                else
+                {
+                    style.width = cssStyle.width.Value.ValueI;
+                }
             }
 
             if (cssStyle.fontWeight.IsSet)
@@ -199,6 +254,12 @@ namespace nac.Forms.lib
             return style;
         }
 
+
+
+        private static bool IsPercent(nac.CSSParsing.model.Styling.NumberWithUOM value)
+        {
+            return string.Equals(value.UOM, "%", StringComparison.OrdinalIgnoreCase);
+        }
 
 
         private static int convertPointsToPixels(int points)
