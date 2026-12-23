@@ -198,8 +198,12 @@ public class Layout
 
             vg.HorizontalGroup(hg =>
             {
-                hg.Text("I'm 25% of the remaining height", style: "font-weight:bold;");
-            }, style: "height: 25%; background-color:green;"); 
+                hg.Text("I'm 25% of the remaining height", style: "font-weight:bold; ");
+            }, style: "height: 25%; ")
+            .HorizontalGroup(hg =>
+            {
+                hg.Text("Placeholder");   
+            }, style: "height: 25%; background-color:blue; "); 
         });
     }
     

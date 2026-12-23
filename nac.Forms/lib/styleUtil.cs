@@ -22,6 +22,13 @@ namespace nac.Forms.lib
             }else if (ctrl is TextBlock textCtrl)
             {
                 styleTextBlock(textCtrl, style);
+            }else if (ctrl is Panel panel)
+            {
+                // the containers (HorizontalGroup/VerticalGroup's Grid,
+                // HorizontalStack's StackPanel, VerticalDock's DockPanel) are
+                // plain panels -- without this branch a Style's background-color
+                // would be silently dropped on them
+                stylePanel(panel, style);
             }
         }
 
@@ -68,6 +75,22 @@ namespace nac.Forms.lib
             if (style?.fontSize.IsSet == true)
             {
                 ctrl.FontSize = style.fontSize.Value;
+            }
+        }
+
+        /**
+         * Panels (Grid/StackPanel/DockPanel -- the containers behind
+         * HorizontalGroup, VerticalGroup, HorizontalStack, VerticalDock) have a
+         * Background but NO Foreground/text properties (Avalonia's Control base
+         * declares neither -- only TemplatedControl, TextBlock and Panel do), so
+         * only the background of a Style applies to them.  Text inside a group is
+         * styled on the Text/Button controls themselves.
+         */
+        private static void stylePanel(Panel panel, Style style)
+        {
+            if (style?.backgroundColor.IsSet == true)
+            {
+                panel.Background = new SolidColorBrush(style.backgroundColor.Value);
             }
         }
 
