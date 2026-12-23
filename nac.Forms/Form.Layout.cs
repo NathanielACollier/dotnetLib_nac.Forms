@@ -89,8 +89,16 @@ namespace nac.Forms
                 Grid.SetRow(child, rowIndex);
                 Grid.SetColumn(child, columnIndex);
 
+                // a percent height on the child makes this row a proportional
+                // (star) share of the group's height -- e.g. 4 children at 25
+                // each get 25% of the height each (see lib/PercentSizing.cs)
+                int heightPercent = lib.PercentSizing.GetHeightPercent(child);
+                if (heightPercent > 0)
+                {
+                    row.Height = new Avalonia.Controls.GridLength(heightPercent, Avalonia.Controls.GridUnitType.Star);
+                }
                 // if child height is set, then set the row to start that height (If isSplit=true, then you'll be able to resize that row)
-                if (!double.IsNaN(child.Height))
+                else if (!double.IsNaN(child.Height))
                 {
                     // size the row to child height
                     row.Height = new Avalonia.Controls.GridLength(child.Height);
@@ -175,8 +183,16 @@ namespace nac.Forms
                 Grid.SetRow(child, rowIndex);
                 Grid.SetColumn(child, columnIndex);
                 
+                // a percent width on the child makes this column a proportional
+                // (star) share of the group's width -- e.g. 4 children at 25
+                // each get 25% of the width each (see lib/PercentSizing.cs)
+                int widthPercent = lib.PercentSizing.GetWidthPercent(child);
+                if (widthPercent > 0)
+                {
+                    col.Width = new Avalonia.Controls.GridLength(widthPercent, Avalonia.Controls.GridUnitType.Star);
+                }
                 // if child width is set, then start the column at that width
-                if (!double.IsNaN(child.Width))
+                else if (!double.IsNaN(child.Width))
                 {
                     col.Width = new Avalonia.Controls.GridLength(child.Width);
                 }

@@ -13,6 +13,19 @@ public class Style
 
     public Optional<int> width { get; set; } = new Optional<int>();
 
+    /*
+     Percent-based sizing.  Avalonia's Control.Width/Height are pixels only, so a
+     percent can't live on the control itself -- it is carried to the parent
+     Grid-based container (see lib/PercentSizing.cs) which turns it into a
+     proportional (star) GridLength on its row/column definition.
+       + widthPercent  is consumed by HorizontalGroup's columns
+       + heightPercent is consumed by VerticalGroup's rows and the host grid's rows
+     "width: 25%" / "height: 25%" in a CSS style string set these too.
+     */
+    public Optional<int> widthPercent { get; set; } = new Optional<int>();
+
+    public Optional<int> heightPercent { get; set; } = new Optional<int>();
+
     public Optional<string> isVisibleModelName { get; set; } = new Optional<string>();
     public Optional<string> isHiddenModelName { get; set; } = new Optional<string>();
 

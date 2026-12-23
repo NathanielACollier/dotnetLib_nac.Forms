@@ -83,6 +83,22 @@ namespace nac.Forms.lib
                 ctrl.Width = Convert.ToDouble(style.width.Value);
             }
 
+            /*
+             Percent sizing can't live on the control (Control.Width/Height are
+             pixels only) -- mark the control so the parent Grid-based container
+             can make its row/column a proportional (star) share instead.
+             See lib/PercentSizing.cs.
+             */
+            if (style?.heightPercent.IsSet == true)
+            {
+                PercentSizing.SetHeightPercent(ctrl, style.heightPercent.Value);
+            }
+
+            if (style?.widthPercent.IsSet == true)
+            {
+                PercentSizing.SetWidthPercent(ctrl, style.widthPercent.Value);
+            }
+
             if (style?.isVisibleModelName.IsSet == true)
             {
                 form.AddVisibilityTrigger(ctrl, isVisibleModelName: style.isVisibleModelName.Value, trueResultMeansVisible: true);
@@ -172,12 +188,28 @@ namespace nac.Forms.lib
 
             if(cssStyle.height.IsSet)
             {
-                style.height = cssStyle.height.Value.ValueI;
+                if (IsPercent(cssStyle.height.Value))
+                {
+                    // "height: 25%" -- a proportional share, not pixels
+                    style.heightPercent = cssStyle.height.Value.ValueI;
+                }
+                else
+                {
+                    style.height = cssStyle.height.Value.ValueI;
+                }
             }
 
             if (cssStyle.width.IsSet)
             {
-                style.width = cssStyle.width.Value.ValueI;
+                if (IsPercent(cssStyle.width.Value))
+                {
+                    // "width: 25%" -- a proportional share, not pixels
+                    style.widthPercent = cssStyle.width.Value.ValueI;
+                }
+                else
+                {
+                    style.width = cssStyle.width.Value.ValueI;
+                }
             }
 
             if (cssStyle.fontWeight.IsSet)
@@ -199,6 +231,12 @@ namespace nac.Forms.lib
             return style;
         }
 
+
+
+        private static bool IsPercent(nac.CSSParsing.model.Styling.NumberWithUOM value)
+        {
+            return string.Equals(value.UOM, "%", StringComparison.OrdinalIgnoreCase);
+        }
 
 
         private static int convertPointsToPixels(int points)

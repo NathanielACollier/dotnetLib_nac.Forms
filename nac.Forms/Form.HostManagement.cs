@@ -78,7 +78,17 @@ namespace nac.Forms
         private void AddHostChild(Control ctrl, bool rowAutoHeight)
         {
             var row = new RowDefinition();
-            if(rowAutoHeight)
+
+            // a percent height on the control wins over everything else: this
+            // host row becomes a proportional (star) share of the host's height
+            // (see lib/PercentSizing.cs) -- e.g. 4 stacked groups at 25 each
+            // get 25% of the height each
+            int heightPercent = lib.PercentSizing.GetHeightPercent(ctrl);
+            if (heightPercent > 0)
+            {
+                row.Height = new Avalonia.Controls.GridLength(heightPercent, Avalonia.Controls.GridUnitType.Star);
+            }
+            else if(rowAutoHeight)
             {
                 row.Height = GridLength.Auto;
             }

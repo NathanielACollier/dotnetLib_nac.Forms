@@ -466,6 +466,8 @@ Every builder control accepts a `Style` parameter (type `nac.Forms.model.Style`)
 |----------|------|---------|
 | `width` | `Optional<int>` | Control width in pixels |
 | `height` | `Optional<int>` | Control height in pixels |
+| `widthPercent` | `Optional<int>` | Width as a proportional share of the parent container (`"width: 25%"` in a CSS string sets this). Consumed by `HorizontalGroup` columns — e.g. 4 children at 25 each get 25% of the width each |
+| `heightPercent` | `Optional<int>` | Height as a proportional share (`"height: 25%"`). Consumed by `VerticalGroup` rows and the host grid's rows |
 | `foregroundColor` | `Optional<Color>` | Text / foreground color |
 | `backgroundColor` | `Optional<Color>` | Background color |
 | `fontSize` | `Optional<int>` | Text font size |
@@ -479,6 +481,50 @@ Every builder control accepts a `Style` parameter (type `nac.Forms.model.Style`)
 
 > Note: each `Optional<>` tracks whether it was set (`.IsSet`), so a property that is not
 > assigned does not force the underlying Avalonia property to a default value.
+
+### Percent sizing (`widthPercent` / `heightPercent`)
+
+Avalonia controls only accept **pixel** `Width`/`Height` — there is no percentage on a
+control.  Proportional sizing lives on a Grid's row/column definitions (star `GridLength`,
+the XAML `25*`).  So a percent can't be applied to the control itself; nac.Forms carries it
+on the control (an attached property, `lib/PercentSizing.cs`) and the Grid-based containers
+turn it into a star-sized row/column:
+
+| Percent | Consumed by |
+|---------|-------------|
+| `widthPercent` | `HorizontalGroup` columns |
+| `heightPercent` | `VerticalGroup` rows, and the host grid's rows (`AddHostChild`) |
+
+Both syntaxes are equivalent:
+
+```csharp
+// CSS string (the "%" unit routes to widthPercent/heightPercent):
+f.VerticalGroup(v => v.Text("Column 1"), style: "width: 25%");
+
+// object initializer:
+f.VerticalGroup(v => v.Text("Column 1"), style: new Style { widthPercent = 25 });
+```
+
+**4 VerticalGroups side-by-side, each 25% of the window width:**
+
+```csharp
+f.HorizontalGroup(hg =>
+{
+    hg.VerticalGroup(v => v.Text("Column 1"), style: "width: 25%")
+     .VerticalGroup(v => v.Text("Column 2"), style: "width: 25%")
+     .VerticalGroup(v => v.Text("Column 3"), style: "width: 25%")
+     .VerticalGroup(v => v.Text("Column 4"), style: "width: 25%");
+});
+```
+
+Notes:
+- Percent values are **star-style shares among siblings**, not strict CSS percentages:
+  4 children at 25 each = 25% each; a mix like 50/25/25 = those shares of the space left
+  after fixed-pixel siblings take theirs.
+- `VerticalDock` (DockPanel) and the Stack panels have no row/column definitions, so a
+  percent there is ignored — use `VerticalGroup`/`HorizontalGroup` (Grid-based) for
+  proportional sizing.
+- A percent wins over a pixel `width`/`height` on the same control.
 
 ---
 
