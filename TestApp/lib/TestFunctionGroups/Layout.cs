@@ -186,6 +186,22 @@ public class Layout
             });
     }
     
+
+     public static void PercentHeightSections(Form f)
+    {
+        f.VerticalGroup(vg =>
+        {
+            vg.HorizontalGroup(hg =>
+            {
+                hg.Text("I'm 50% of the height", style: "color:white; font-size: 20pt;");
+            }, style: "height: 50%; background-color:red;");
+
+            vg.HorizontalGroup(hg =>
+            {
+                hg.Text("I'm 25% of the remaining height", style: "font-weight:bold;");
+            }, style: "height: 25%; background-color:green;"); 
+        });
+    }
     
     
     public static void Tabs_Basic(Form f)
