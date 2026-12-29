@@ -13,7 +13,13 @@ namespace nac.Forms
          * + roots are built from the model value at call time
          * + children are lazy: when childrenSelector is given, each node asks
          *   for its children the first time it is expanded (FFS folder trees
-         *   can be huge -- never materialize them up front)
+         *   can be huge -- never materialize them up front).  Each lazy node is
+         *   seeded with a placeholder item: both Avalonia themes hide the
+         *   chevron of a childless node (:empty), and Avalonia only honors the
+         *   expand gestures on nodes that have items -- without the placeholder
+         *   a lazy node could never be expanded in the first place.  The first
+         *   expansion swaps the placeholder for the real children (enumeration
+         *   is synchronous, so the placeholder is never seen).
          * + selection: onSelectionChanged fires with the node's item whenever
          *   that node becomes selected
          *
@@ -84,12 +90,25 @@ namespace nac.Forms
                 {
                     bool childrenPopulated = false;
 
+                    /*
+                     Keep the node expandable: both Avalonia themes hide the
+                     expand chevron of a childless node (:empty pseudo-class),
+                     and Avalonia only honors the expand gestures (chevron
+                     click, double-tap, keyboard) on nodes that have items.
+                     The placeholder is swapped for the real children on the
+                     first expansion (see the note at the top of this file).
+                    */
+                    var placeholder = new Avalonia.Controls.TreeViewItem { Header = "..." };
+                    node.Items.Add(placeholder);
+
                     node.GetObservable(Avalonia.Controls.TreeViewItem.IsExpandedProperty)
                         .Subscribe(new Avalonia.Reactive.AnonymousObserver<bool>(isExpanded =>
                         {
                             if (isExpanded && !childrenPopulated)
                             {
                                 childrenPopulated = true;
+
+                                node.Items.Remove(placeholder);
 
                                 foreach (var child in childrenSelector(item) ?? Enumerable.Empty<T>())
                                 {

@@ -114,6 +114,12 @@ namespace TestApp.lib.TestFunctionGroups
             // The control's committed path holds just the segments it has chosen, joined by the
             // separator ("", "Windows", "Windows\System32", ...).  We re-attach the root to get
             // the real directory on disk: "" means "at the root".
+            //
+            // The folders are shown as a TreeView: the roots are the top folders under root, and
+            // a node's children are enumerated lazily -- Directory.GetDirectories runs the first
+            // time that node is expanded, never for the whole disk up front.  The same
+            // enumeration (EnumerateFolderNodes) backs the navigator's populator, so the two can
+            // never disagree about what is inside a folder.
 
             string separator = System.IO.Path.DirectorySeparatorChar.ToString();
             string root = new System.IO.DirectoryInfo(System.IO.Directory.GetCurrentDirectory())
@@ -121,44 +127,8 @@ namespace TestApp.lib.TestFunctionGroups
 
             f.Model["localFolderPath"] = "";
 
-            // The list of top folders under the currently committed path, shown next to the
-            // navigator so the test is easy to eyeball.  Rebuilt every time the path changes.
-            var folderList = new System.Collections.ObjectModel.ObservableCollection<string>();
-            f.Model["localFolderList"] = folderList;
-
-            // Given the committed (relative) path, rebuild folderList with the immediate
-            // child folder names (top 20).  "" means "at the root".
-            void refreshFolderList(string committedPath)
-            {
-                string directory = string.IsNullOrEmpty(committedPath)
-                    ? root
-                    : System.IO.Path.Combine(root, committedPath);
-
-                var names = new List<string>();
-
-                try
-                {
-                    names = System.IO.Directory
-                        .GetDirectories(directory)
-                        .Select(full => System.IO.Path.GetFileName(full))
-                        .Where(name => !name.StartsWith("$"))   // hide $Recycle.Bin etc.
-                        .Take(20)
-                        .ToList();
-                }
-                catch
-                {
-                    // A folder we can't read (permissions, transient) shouldn't crash the control.
-                }
-
-                folderList.Clear();
-                foreach (var name in names)
-                {
-                    folderList.Add(name);
-                }
-            }
-
-            // seed the initial list for the starting path
-            refreshFolderList(string.Empty);
+            // The tree's roots: the immediate child folders of root.
+            f.Model["localFolderTree"] = EnumerateFolderNodes(root);
 
             // Given (committedPath, partialText) return the matching immediate child-folder names.
             Func<string, string, Task<IEnumerable<string>>> populateSubFolders =
@@ -169,33 +139,19 @@ namespace TestApp.lib.TestFunctionGroups
                     ? root
                     : System.IO.Path.Combine(root, committedPath);
 
-                var children = new List<string>();
-
-                try
-                {
-                    // Directory.GetDirectories returns full paths; Path.GetFileName gives just
-                    // the segment name, so it is identical on Windows and Unix.
-                    children = System.IO.Directory
-                        .GetDirectories(directory)
-                        .Select(full => System.IO.Path.GetFileName(full))
-                        .Where(name => !name.StartsWith("$"))   // hide $Recycle.Bin etc.
-                        .ToList();
-                }
-                catch
-                {
-                    // A folder we can't read (permissions, transient) shouldn't crash the control.
-                    return Task.FromResult<IEnumerable<string>>(Enumerable.Empty<string>());
-                }
+                // Directory.GetDirectories returns full paths; Path.GetFileName gives just
+                // the segment name, so it is identical on Windows and Unix.
+                IEnumerable<string> children = EnumerateFolderNodes(directory)
+                    .Select(node => node.Name);
 
                 if (!string.IsNullOrWhiteSpace(partialText))
                 {
                     children = children
                         .Where(name =>
-                            name.StartsWith(partialText, StringComparison.OrdinalIgnoreCase))
-                        .ToList();
+                            name.StartsWith(partialText, StringComparison.OrdinalIgnoreCase));
                 }
 
-                return Task.FromResult<IEnumerable<string>>(children);
+                return Task.FromResult(children);
             };
 
             f.PathNavigatorFor("localFolderPath",
@@ -207,9 +163,6 @@ namespace TestApp.lib.TestFunctionGroups
                         // Re-attach the root so the log shows the real absolute path.
                         string abs = string.IsNullOrEmpty(newPath) ? root : System.IO.Path.Combine(root, newPath);
                         log.Debug($"LocalDiskTraversal new path: {abs}");
-
-                        // keep the "top 20 folders" list in sync with the new location
-                        refreshFolderList(newPath);
                         return Task.CompletedTask;
                     })
                 .HorizontalGroup(hg =>
@@ -222,8 +175,51 @@ namespace TestApp.lib.TestFunctionGroups
                     hg.Text("Root: ")
                         .Text(root);
                 })
-                .Text("Top 20 folders in current path:")
-                .List<string>(itemSourcePropertyName: "localFolderList");
+                .Text("Folder tree (a node's children load the first time you expand it):")
+                .TreeView<FolderNode>("localFolderTree",
+                    labelSelector: node => node.Name,
+                    childrenSelector: node => EnumerateFolderNodes(node.FullPath),
+                    onSelectionChanged: node => log.Debug($"LocalDiskTraversal selected folder: {node.FullPath}"));
+        }
+
+
+        /*
+         A node of the folder tree: the name shown in the tree plus the real
+         directory on disk it points at (its children are enumerated from
+         FullPath the first time the node is expanded).
+        */
+        private class FolderNode
+        {
+            public string Name { get; set; }
+            public string FullPath { get; set; }
+        }
+
+        /*
+         The immediate child folders of [directory] as tree nodes -- the single
+         enumeration both the navigator's populator and the TreeView's lazy
+         childrenSelector go through.  $-prefixed system folders ($Recycle.Bin
+         etc.) are hidden; a folder we can't read (permissions, transient)
+         yields an empty list instead of throwing.
+        */
+        private static List<FolderNode> EnumerateFolderNodes(string directory)
+        {
+            try
+            {
+                return System.IO.Directory
+                    .GetDirectories(directory)
+                    .Select(full => new FolderNode
+                    {
+                        Name = System.IO.Path.GetFileName(full),
+                        FullPath = full
+                    })
+                    .Where(node => !node.Name.StartsWith("$"))
+                    .ToList();
+            }
+            catch
+            {
+                // A folder we can't read (permissions, transient) shouldn't crash the control.
+                return new List<FolderNode>();
+            }
         }
     }
 }

@@ -65,13 +65,27 @@ namespace Tests.HeadlessTesting
             var before = headless.On(v =>
             {
                 var node = v.Find<TreeViewItem>();
-                return (node: node, header: node?.Header?.ToString(), childCount: node?.Items.Count ?? -1);
+                // read the placeholder's Tag on the UI thread (Avalonia controls
+                // verify thread access on property gets)
+                var placeholderTag = node?.Items.Count == 1
+                    ? (node.Items[0] as TreeViewItem)?.Tag
+                    : null;
+                return (node: node, header: node?.Header?.ToString(), childCount: node?.Items.Count ?? -1, placeholderTag: placeholderTag);
             });
 
             Assert.IsNotNull(before.node, "the root node must be rendered");
             Assert.AreEqual("Root", before.header);
-            Assert.AreEqual(0, before.childCount,
-                "children must be lazy -- not populated until the node is expanded");
+            /*
+             * Before expansion the node holds exactly one item: the placeholder
+             * that keeps the themes' expand chevron visible (a childless
+             * node's chevron is hidden, and Avalonia only honors the expand
+             * gestures on nodes that have items -- see Form.TreeView).  The
+             * real children must not be there yet.
+             */
+            Assert.AreEqual(1, before.childCount,
+                "the node must hold only the expand-enabling placeholder before expansion");
+            Assert.IsNull(before.placeholderTag,
+                "the placeholder is not a real child -- children must stay lazy until expanded");
 
             headless.Run(() => before.node.IsExpanded = true);
             headless.Pump();
@@ -87,6 +101,34 @@ namespace Tests.HeadlessTesting
                 "expanding the node must populate its children");
             Assert.AreEqual("Child 1", after.firstHeader,
                 "children must carry the labelSelector's text");
+        }
+
+        [TestMethod]
+        public void TreeView_ExpandNodeWithNoChildren_PlaceholderIsGone()
+        {
+            // A node whose childrenSelector yields nothing (an empty folder):
+            // expanding it must leave the node childless -- the placeholder is
+            // removed, so the theme hides the chevron again and the node reads
+            // as a leaf.
+            var root = new TreeNode { Name = "Root" };   // no children
+            var model = new TreeModel { Items = new List<TreeNode> { root } };
+
+            using var headless = HeadlessForm.Create();
+
+            headless.Build(f => f.TreeView<TreeNode>("Items",
+                item => item.Name, item => item.Children), dataContext: model);
+
+            var node = headless.On(v => v.Find<TreeViewItem>());
+            Assert.IsNotNull(node, "the root node must be rendered");
+            Assert.AreEqual(1, node.Items.Count,
+                "before expansion the node holds only the placeholder");
+
+            headless.Run(() => node.IsExpanded = true);
+            headless.Pump();
+
+            var after = headless.On(v => v.Find<TreeViewItem>());
+            Assert.AreEqual(0, after.Items.Count,
+                "expanding a childless node must remove the placeholder and add no children");
         }
 
         [TestMethod]
