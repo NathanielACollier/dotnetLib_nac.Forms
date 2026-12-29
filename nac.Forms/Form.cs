@@ -104,6 +104,9 @@ namespace nac.Forms
                 .UsePlatformDetect()
                 .SetupWithoutStarting();
 
+            // apply a dark-mode preference expressed before the app existed (Form.SetDarkMode)
+            ApplyThemeVariant(builder.Instance);
+
             return builder.Instance;
         }
         public static Form NewForm(ConfigureAppBuilder beforeAppBuilderInit = null)

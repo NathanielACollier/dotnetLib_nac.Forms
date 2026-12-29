@@ -1,9 +1,12 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
+using System.Threading.Tasks;
 using Avalonia.Controls;
 using Avalonia.Controls.Templates;
+using Avalonia.Input;
 using Avalonia.Media;
+using Avalonia.Platform.Storage;
 using nac.Forms.lib.Extensions;
 using nac.Forms.model;
 using FontWeight = nac.CSSParsing.model.Styling.FontWeight;
@@ -154,6 +157,15 @@ namespace nac.Forms.lib
                 // again the same pretty strange API that is called an 'Attached Property'
                 Avalonia.Controls.ToolTip.SetTip(ctrl, tooltipCtrl);
             }
+
+            if (style?.OnDropFiles != null)
+            {
+                SetupFileDrop(ctrl, paths =>
+                {
+                    style.OnDropFiles(paths);
+                    return Task.CompletedTask;
+                });
+            }
         }
 
         private static void setupContextMenu(Form form, Control control, Action<Form> contentOfPopup)
@@ -191,6 +203,65 @@ namespace nac.Forms.lib
         }
         
         
+        /**
+         * Wires a control (or container) to accept dropped files/folders.
+         *
+         * Avalonia 12 drag & drop: DragEventArgs carries an IDataTransfer; dropped
+         * files arrive in the DataFormat.File format as IStorageItems whose
+         * Path.LocalPath is the file on disk (DataTransferExtensions.TryGetFiles).
+         */
+        internal static void SetupFileDrop(Control control, Func<IReadOnlyList<string>, Task> onDropFiles)
+        {
+            DragDrop.SetAllowDrop(control, true);
+
+            void DragOver(object _sender, DragEventArgs args)
+            {
+                // without setting effects here the platform cancels the drop
+                args.DragEffects = DragDropEffects.Copy;
+            }
+
+            async void Drop(object _sender, DragEventArgs args)
+            {
+                var paths = ExtractDroppedFilePaths(args);
+
+                if (paths.Count > 0)
+                {
+                    await onDropFiles(paths);
+                }
+            }
+
+            control.AddHandler(DragDrop.DragOverEvent, new EventHandler<DragEventArgs>(DragOver));
+            control.AddHandler(DragDrop.DropEvent, new EventHandler<DragEventArgs>(Drop));
+        }
+
+        private static List<string> ExtractDroppedFilePaths(DragEventArgs args)
+        {
+            var paths = new List<string>();
+
+            if (args?.DataTransfer == null)
+            {
+                return paths;
+            }
+
+            var files = args.DataTransfer.TryGetFiles();
+
+            if (files != null)
+            {
+                foreach (var file in files)
+                {
+                    var localPath = file.Path?.LocalPath;
+
+                    if (!string.IsNullOrEmpty(localPath))
+                    {
+                        paths.Add(localPath);
+                    }
+                }
+            }
+
+            return paths;
+        }
+
+
         public static Style fromCSS(string cssText)
         {
             var style = new Style();

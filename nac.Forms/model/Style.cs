@@ -37,6 +37,13 @@ public class Style
     public Action<Form> Tooltip { get; set; }
     public Optional<string> TooltipText { get; set; } = new Optional<string>();
 
+    /*
+     File drag & drop: when set, the styled control (or container) accepts
+     dropped files/folders and the callback receives their local paths.
+     See lib/styleUtil.cs SetupFileDrop and Form.AllowDropFiles.
+     */
+    public Action<IReadOnlyList<string>> OnDropFiles { get; set; }
+
 
     public Optional<Avalonia.Media.FontWeight> fontWeight { get; set; } = new Optional<FontWeight>();
     public Optional<int> fontSize { get; set; } = new Optional<int>();
